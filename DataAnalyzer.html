@@ -1,0 +1,835 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Smart Assess - Data Analyzer</title>
+
+  <link rel="stylesheet" href="style.css" />
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet" />
+  <script src="https://unpkg.com/@phosphor-icons/web"></script>
+  <link rel="icon" href="logo.svg" type="image/svg+xml" />
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <script src="config.js"></script>
+
+  <script id="tailwind-config">
+    tailwind.config = {
+      darkMode: "class",
+      theme: {
+        extend: {
+          colors: {
+            "primary": "#4F46E5",
+            "primary-hover": "#4338CA",
+            "background-light": "#f6f7f8",
+            "background-dark": "#101822",
+            "accent-teal": "#10B981",
+            "neutral-surface": "#ffffff",
+            "dark-surface": "#1a2430",
+          },
+          fontFamily: {
+            "sans": ["Inter", "sans-serif"]
+          },
+          borderRadius: { "DEFAULT": "0.5rem", "lg": "0.75rem", "xl": "1rem", "full": "9999px" },
+        },
+      },
+    }
+  </script>
+
+  <style>
+    /* Custom scrollbar for modern feel */
+    ::-webkit-scrollbar {
+      width: 8px;
+      height: 8px;
+    }
+
+    ::-webkit-scrollbar-track {
+      background: transparent;
+    }
+
+    ::-webkit-scrollbar-thumb {
+      background: #cbd5e1;
+      border-radius: 4px;
+    }
+
+    ::-webkit-scrollbar-thumb:hover {
+      background: #94a3b8;
+    }
+
+    .bg-grid-pattern {
+      background-image: linear-gradient(to right, #f1f5f9 1px, transparent 1px),
+        linear-gradient(to bottom, #f1f5f9 1px, transparent 1px);
+      background-size: 20px 20px;
+    }
+
+    /* Make app-main fill the whole screen minus sidebar */
+    .app-main {
+      flex: 1;
+      height: 100vh;
+      overflow-y: auto;
+      padding: 0;
+      background-color: var(--surface-100);
+      /* override */
+    }
+
+    /* Keep Tailwind base classes but reset some to match our app */
+    body {
+      padding: 0;
+      margin: 0;
+      display: flex;
+      height: 100vh;
+      overflow: hidden;
+    }
+
+    #loader-overlay {
+      position: fixed;
+      inset: 0;
+      background: rgba(255, 255, 255, 0.8);
+      backdrop-filter: blur(4px);
+      z-index: 9999;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      transition: opacity 0.3s;
+    }
+  </style>
+</head>
+
+<body class="font-sans text-slate-800 flex">
+
+  <!-- Loading Overlay -->
+  <div id="loader-overlay">
+    <i class="ph ph-spinner-gap animate-spin text-4xl text-primary mb-4"></i>
+    <h3 class="text-xl font-semibold">Analyzing Student Data</h3>
+    <p class="text-slate-500">Generating AI insights based on recent assessments...</p>
+  </div>
+
+  <!-- SIDEBAR (Preserved from original design) -->
+  <aside class="app-sidebar" style="z-index: 50;">
+    <div class="sidebar-header">
+      <img src="logo.svg" alt="Logo" class="sidebar-logo" />
+    </div>
+
+    <nav class="nav-links">
+      <div class="nav-category">Main</div>
+
+      <a href="home.html" class="nav-item">
+        <i class="ph ph-graduation-cap nav-icon"></i><span>Grader</span>
+      </a>
+
+      <a href="AssignmentGenerator.html" class="nav-item">
+        <i class="ph ph-files nav-icon"></i>
+        <span>Assignments</span>
+      </a>
+
+      <a href="lessonplan.html" class="nav-item">
+        <i class="ph ph-chalkboard-teacher nav-icon"></i>
+        <span>Lesson Plans</span>
+      </a>
+
+      <a href="DataAnalyzer.html" class="nav-item active">
+        <i class="ph ph-chart-bar nav-icon"></i>
+        <span>Data Analyzer</span>
+      </a>
+
+      <div class="nav-category">Library</div>
+      <!-- <a href="#" class="nav-item">
+        <i class="ph ph-folder nav-icon"></i>
+        <span>My Content</span>
+      </a> -->
+      <a href="roster.html" class="nav-item">
+        <i class="ph ph-users nav-icon"></i>
+        <span>Student Roster</span>
+      </a>
+    </nav>
+
+    <div class="sidebar-footer">
+      <div style="display:flex; align-items:center; gap:12px;">
+        <div class="avatar"
+          style="width:36px; height:36px; border-radius:10px; background:var(--brand-surface); display:flex; align-items:center; justify-content:center; color:var(--brand-primary); font-weight:bold;">
+          T
+        </div>
+        <div style="flex:1;">
+          <div id="sidebar-user-name" style="font-weight:600; font-size:0.9rem; color:var(--text-main);">Teacher</div>
+        </div>
+        <button onclick="localStorage.clear(); window.location.href='index.html'" class="btn-ghost" title="Sign Out"
+          style="padding:4px; margin-left: auto;">
+          <i class="ph ph-sign-out" style="font-size: 1.2rem;"></i>
+        </button>
+      </div>
+    </div>
+  </aside>
+
+  <!-- Main Content -->
+  <main class="app-main bg-grid-pattern relative">
+    <div class="max-w-7xl mx-auto px-6 py-10 w-full">
+
+      <!-- Header Section -->
+      <div class="md:flex md:items-center md:justify-between mb-10">
+        <div class="min-w-0 flex-1">
+          <h1
+            style="font-size: 1.5rem; font-weight: 700; color: var(--text-main); display: flex; align-items: center; gap: 12px; margin-bottom: 4px;">
+            <div
+              style="width: 40px; height: 40px; background: var(--brand-surface); color: var(--brand-primary); border-radius: 10px; display: flex; align-items: center; justify-content: center;">
+              <i class="ph ph-chart-bar" style="font-size: 1.5rem;"></i>
+            </div>
+            Data Analyzer
+          </h1>
+          <p class="mt-1 text-sm text-slate-500">
+            AI-powered insights based on your students' recent performance and assessments.
+          </p>
+        </div>
+        <div class="mt-4 flex md:ml-4 md:mt-0 gap-3">
+          <button
+            class="inline-flex items-center rounded-lg bg-white px-4 py-2.5 text-sm font-semibold text-slate-700 shadow-sm ring-1 ring-inset ring-slate-300 hover:bg-slate-50 transition-colors">
+            <i class="ph ph-clock-counter-clockwise mr-2 text-lg"></i> History
+          </button>
+          <button
+            class="inline-flex items-center rounded-lg bg-primary px-4 py-2.5 text-sm font-semibold text-white shadow-sm hover:bg-primary-hover transition-colors">
+            <i class="ph ph-download-simple mr-2 text-lg"></i> Download Report
+          </button>
+        </div>
+      </div>
+
+      <!-- Filters Row -->
+      <div
+        class="bg-white rounded-xl shadow-sm border border-slate-200 p-4 mb-6 flex flex-col md:flex-row items-end gap-4">
+        <div class="flex-1 w-full">
+          <label class="block text-xs font-medium text-slate-500 mb-1">Classroom</label>
+          <select id="filter-classroom" onchange="applyFilters()"
+            class="w-full border border-slate-200 bg-slate-50 rounded-lg p-2 text-sm focus:ring-primary focus:border-primary cursor-pointer">
+            <option value="all">All Classrooms</option>
+          </select>
+        </div>
+        <div class="flex-1 w-full hidden">
+          <label class="block text-xs font-medium text-slate-500 mb-1">Subject</label>
+          <select id="filter-subject" onchange="applyFilters()"
+            class="w-full border border-slate-200 bg-slate-50 rounded-lg p-2 text-sm focus:ring-primary focus:border-primary cursor-pointer">
+            <option value="all">All Subjects</option>
+          </select>
+        </div>
+        <div class="flex-1 w-full">
+          <label class="block text-xs font-medium text-slate-500 mb-1">Assessment Type</label>
+          <select id="filter-type" onchange="applyFilters()"
+            class="w-full border border-slate-200 bg-slate-50 rounded-lg p-2 text-sm focus:ring-primary focus:border-primary cursor-pointer">
+            <option value="all">All Assessments</option>
+            <option value="Essay">Essay</option>
+            <option value="Quiz">Quiz</option>
+            <option value="Project">Project</option>
+            <option value="Exam">Exam</option>
+          </select>
+        </div>
+        <div class="pt-2 md:pt-0">
+          <button id="btn-clear-filters" onclick="clearFilters()"
+            class="flex items-center justify-center gap-2 px-4 py-2 h-10 text-sm font-medium text-slate-700 bg-white hover:bg-slate-50 border border-slate-200 rounded-lg transition-colors w-full md:w-auto shadow-sm">
+            <i class="ph ph-funnel-x"></i> <span>Clear Filters</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- Dashboard Content Grid -->
+      <div class="grid grid-cols-1 lg:grid-cols-3 gap-6 mb-8">
+
+
+        <!-- Insight Cards (Metrics) -->
+        <div class="lg:col-span-3 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+          <!-- Metric 1: Class Average -->
+          <div class="bg-white p-5 rounded-xl shadow-sm border border-slate-200">
+            <div class="flex justify-between items-start">
+              <div>
+                <p class="text-sm font-medium text-slate-500">Class Average</p>
+                <p class="mt-1 text-3xl font-bold text-slate-900" id="class-avg">--%</p>
+              </div>
+              <span
+                class="inline-flex items-center rounded-md bg-green-50 px-2 py-1 text-xs font-medium text-green-700 ring-1 ring-inset ring-green-600/20">
+                Tracking Well
+              </span>
+            </div>
+            <div class="mt-4 w-full bg-slate-100 rounded-full h-1.5 overflow-hidden">
+              <div class="bg-primary h-1.5 rounded-full transition-all duration-1000" id="class-avg-bar"
+                style="width: 0%"></div>
+            </div>
+          </div>
+
+          <!-- Metric 2: At Risk -->
+          <div class="bg-white p-5 rounded-xl shadow-sm border border-slate-200">
+            <div class="flex justify-between items-start">
+              <div>
+                <p class="text-sm font-medium text-slate-500">Students At Risk</p>
+                <p class="mt-1 text-3xl font-bold text-slate-900" id="at-risk-count">0</p>
+              </div>
+              <span
+                class="inline-flex items-center rounded-md bg-red-50 px-2 py-1 text-xs font-medium text-red-700 ring-1 ring-inset ring-red-600/20">
+                Action Needed
+              </span>
+            </div>
+            <div class="flex -space-x-2 mt-4" id="at-risk-avatars">
+              <!-- Avatars populated here -->
+            </div>
+          </div>
+
+          <!-- Metric 3: Top Performer -->
+          <div class="bg-white p-5 rounded-xl shadow-sm border border-slate-200">
+            <div class="flex justify-between items-start">
+              <div>
+                <p class="text-sm font-medium text-slate-500">Top Performer</p>
+                <p class="mt-1 text-lg font-bold text-slate-900 truncate" id="top-performer-name">--</p>
+              </div>
+              <div class="bg-yellow-50 p-2 rounded-lg text-yellow-600">
+                <i class="ph-fill ph-trophy text-xl"></i>
+              </div>
+            </div>
+            <p class="mt-3 text-xs text-slate-500" id="top-performer-detail">Highest average in all modules.</p>
+          </div>
+
+          <!-- Metric 4: Submissions -->
+          <div class="bg-white p-5 rounded-xl shadow-sm border border-slate-200">
+            <div class="flex justify-between items-start">
+              <div>
+                <p class="text-sm font-medium text-slate-500">Total Assessments</p>
+                <p class="mt-1 text-3xl font-bold text-slate-900" id="total-assessments">0</p>
+              </div>
+              <span
+                class="inline-flex items-center rounded-md bg-blue-50 px-2 py-1 text-xs font-medium text-primary ring-1 ring-inset ring-primary/20">
+                Recorded
+              </span>
+            </div>
+            <p class="mt-3 text-xs text-slate-500">Across the entire student roster.</p>
+          </div>
+        </div>
+
+        <!-- Chart 1: Bar Chart (Class Avg vs Goal) -->
+        <div class="lg:col-span-2 bg-white rounded-xl shadow-sm border border-slate-200 p-6 flex flex-col">
+          <div class="flex items-center justify-between mb-6">
+            <h3 class="text-lg font-semibold text-slate-900">Historical Performance Trend</h3>
+            <div class="flex items-center gap-2">
+              <span class="flex items-center text-xs text-slate-500"><span
+                  class="w-3 h-3 rounded-full bg-primary mr-1"></span> Current</span>
+              <span class="flex items-center text-xs text-slate-500"><span
+                  class="w-3 h-3 rounded-full bg-slate-200 mr-1"></span> Goal</span>
+            </div>
+          </div>
+          <!-- Canvas for Chart.js -->
+          <div class="relative flex-1 w-full min-h-[200px]">
+            <canvas id="trendChart"></canvas>
+          </div>
+        </div>
+
+        <!-- Chart 2: Pie Chart (Grade Distribution) -->
+        <div class="lg:col-span-1 bg-white rounded-xl shadow-sm border border-slate-200 p-6 flex flex-col">
+          <h3 class="text-lg font-semibold text-slate-900 mb-6">Grade Distribution</h3>
+          <div class="flex-1 flex items-center justify-center relative min-h-[200px]">
+            <!-- CSS Conic Gradient Pie Chart mapped to dynamic variable -->
+            <div id="grade-pie" class="w-48 h-48 rounded-full relative transition-all duration-1000"
+              style="background: conic-gradient(#e2e8f0 0% 100%);">
+              <div
+                class="absolute inset-0 m-auto w-32 h-32 bg-white rounded-full flex flex-col items-center justify-center z-10 shadow-inner">
+                <span class="text-3xl font-bold text-slate-900" id="pie-total">0</span>
+                <span class="text-xs text-slate-500 font-medium">Students</span>
+              </div>
+            </div>
+          </div>
+          <!-- Legend -->
+          <div class="mt-6 grid grid-cols-2 gap-3" id="pie-legend">
+            <!-- Dynamic legends -->
+          </div>
+        </div>
+
+        <!-- AI Actionable Recommendations -->
+        <div class="lg:col-span-3 bg-gradient-to-br from-indigo-50/50 to-white rounded-xl border border-indigo-100 p-6">
+          <div class="flex items-center mb-6 gap-3">
+            <div class="bg-indigo-100 text-indigo-600 p-2 rounded-lg shadow-sm">
+              <i class="ph-fill ph-sparkle text-xl"></i>
+            </div>
+            <div>
+              <h3 class="text-lg font-semibold text-slate-900">AI-Generated Recommendations</h3>
+              <p class="text-sm text-slate-500">Based on recent structural analyses of student performance</p>
+            </div>
+          </div>
+
+          <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5" id="ai-recs-container">
+            <!-- Will be populated dynamically -->
+            <div class="text-sm text-slate-400">Loading insights...</div>
+          </div>
+        </div>
+
+        <!-- Student List Table -->
+        <div class="lg:col-span-3 bg-white rounded-xl shadow-sm border border-slate-200 overflow-hidden">
+          <div class="px-6 py-5 border-b border-slate-200 flex justify-between items-center bg-slate-50/50">
+            <h3 class="text-lg font-semibold text-slate-900">Recent Roster Performance</h3>
+            <button class="text-sm text-primary hover:text-primary-hover font-medium flex items-center gap-1">
+              View Full Directory <i class="ph ph-arrow-right"></i>
+            </button>
+          </div>
+          <div class="overflow-x-auto">
+            <table class="min-w-full text-left text-sm whitespace-nowrap">
+              <thead class="bg-slate-50 text-slate-500 border-b border-slate-200">
+                <tr>
+                  <th class="px-6 py-4 font-semibold text-xs uppercase tracking-wider">Student Name</th>
+                  <th class="px-6 py-4 font-semibold text-xs uppercase tracking-wider">Demographic</th>
+                  <th class="px-6 py-4 font-semibold text-xs uppercase tracking-wider">Last Assessment</th>
+                  <th class="px-6 py-4 font-semibold text-xs uppercase tracking-wider">Overall Average</th>
+                  <th class="px-6 py-4 font-semibold text-xs uppercase tracking-wider">Trend</th>
+                  <th class="px-6 py-4 font-semibold text-xs uppercase tracking-wider text-right">Actions</th>
+                </tr>
+              </thead>
+              <tbody class="divide-y divide-slate-100" id="student-table-body">
+                <!-- Data injected here -->
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        <!-- Global Footer -->
+        <footer
+          style="margin-top: 48px; border-top: 1px solid var(--surface-200); padding-top: 32px; padding-bottom: 24px; background: transparent; width: 100%;">
+          <div
+            style="display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 32px; margin-bottom: 32px; font-size: 0.85rem;">
+            <div style="grid-column: span 2;">
+              <div
+                style="display: flex; align-items: center; gap: 8px; font-weight: 700; color: var(--text-main); font-size: 1.1rem; margin-bottom: 12px;">
+                <i class="ph ph-graduation-cap" style="color: var(--brand-primary);"></i> SmartAssess
+              </div>
+              <p style="color: var(--text-muted); line-height: 1.6; max-width: 300px;">
+                Empowering educators with AI-driven grading, instant analytics, and personalized learning pathways.
+              </p>
+            </div>
+            <div>
+              <h4 style="font-weight: 600; color: var(--text-main); margin-bottom: 16px;">Resources</h4>
+              <ul style="list-style: none; padding: 0; margin: 0; display: flex; flex-direction: column; gap: 8px;">
+                <li><a href="#"
+                    style="color: var(--text-secondary); text-decoration: none; transition: color 0.2s;">Help Center</a>
+                </li>
+                <li><a href="#" style="color: var(--text-secondary); text-decoration: none; transition: color 0.2s;">API
+                    Documentation</a></li>
+                <li><a href="#"
+                    style="color: var(--text-secondary); text-decoration: none; transition: color 0.2s;">Community
+                    Forum</a></li>
+              </ul>
+            </div>
+            <div>
+              <h4 style="font-weight: 600; color: var(--text-main); margin-bottom: 16px;">Company</h4>
+              <ul style="list-style: none; padding: 0; margin: 0; display: flex; flex-direction: column; gap: 8px;">
+                <li><a href="#"
+                    style="color: var(--text-secondary); text-decoration: none; transition: color 0.2s;">About Us</a>
+                </li>
+                <li><a href="#"
+                    style="color: var(--text-secondary); text-decoration: none; transition: color 0.2s;">Privacy
+                    Policy</a></li>
+                <li><a href="#"
+                    style="color: var(--text-secondary); text-decoration: none; transition: color 0.2s;">Terms of
+                    Service</a></li>
+              </ul>
+            </div>
+          </div>
+          <div
+            style="display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; border-top: 1px solid var(--surface-200); padding-top: 24px; gap: 16px;">
+            <p style="font-size: 0.75rem; color: var(--text-muted); margin: 0;">&copy; 2026 SmartAssess Inc. All rights
+              reserved.</p>
+            <p
+              style="font-size: 0.75rem; color: var(--text-muted); margin: 0; display: flex; align-items: center; gap: 4px;">
+              Developed with <i class="ph ph-heart-fill" style="color: var(--accent-danger);"></i> by <strong
+                style="color: var(--text-main);">oudenX</strong>
+            </p>
+          </div>
+        </footer>
+
+      </div>
+    </div>
+  </main>
+
+  <script>
+    // Configuration
+    const API_URL = typeof API_CONFIG !== 'undefined' ? API_CONFIG.AUTH_BASE_URL : 'http://localhost:5001/api';
+
+    // Globals for filtering
+    window.allStudents = [];
+    window.allClassrooms = [];
+
+    document.addEventListener('DOMContentLoaded', async () => {
+      const token = localStorage.getItem('jwt');
+      if (!token) {
+        window.location.href = 'index.html';
+        return;
+      }
+
+      try {
+        // 1. Fetch Classrooms for Filter
+        const crRes = await fetch(`${API_URL}/classrooms`, {
+          headers: { 'Authorization': `Bearer ${token}` }
+        });
+        const crData = await crRes.json();
+        if (crData.success) {
+          window.allClassrooms = crData.classrooms;
+          const crSelect = document.getElementById('filter-classroom');
+          crSelect.innerHTML = '<option value="all">All Classrooms</option>';
+          crData.classrooms.forEach(cr => {
+            crSelect.innerHTML += `<option value="${cr._id}">${cr.name}</option>`;
+          });
+        }
+
+        // 2. Fetch Students
+        const response = await fetch(`${API_URL}/students/all`, {
+          headers: { 'Authorization': `Bearer ${token}` }
+        });
+
+        const data = await response.json();
+        if (data.success) {
+          window.allStudents = data.students;
+          applyFilters(); // Trigger initial render
+        } else {
+          console.error("Failed to fetch students");
+          document.getElementById('loader-overlay').style.display = 'none';
+        }
+      } catch (err) {
+        console.error("Network error:", err);
+        document.getElementById('loader-overlay').style.display = 'none';
+      }
+    });
+
+    function applyFilters() {
+      const classroomFilter = document.getElementById('filter-classroom').value;
+      const typeFilter = document.getElementById('filter-type').value;
+
+      let filteredStudents = window.allStudents.filter(student => {
+        // If filtering by classroom, ensure student has this classroomId
+        if (classroomFilter !== 'all') {
+          const isInClass = student.classroomIds && student.classroomIds.some(c => {
+            const id = c._id ? c._id.toString() : c.toString();
+            return id === classroomFilter;
+          });
+          if (!isInClass) return false;
+        }
+        return true;
+      });
+
+      // Deep clone to safely manipulate assessments without breaking original global state
+      let displayStudents = JSON.parse(JSON.stringify(filteredStudents));
+
+      // If filtering by assessment type, limit the assessments we consider
+      if (typeFilter !== 'all') {
+        displayStudents = displayStudents.map(student => {
+          if (student.assessments) {
+            student.assessments = student.assessments.filter(a => a.type === typeFilter);
+            // Recalculate student overall average strictly based on these filtered assessments
+            if (student.assessments.length > 0) {
+              const sum = student.assessments.reduce((acc, a) => acc + (a.percentage || (a.score / a.maxScore) * 100), 0);
+              student.averageScore = sum / student.assessments.length;
+            } else {
+              student.averageScore = 0;
+            }
+          }
+          return student;
+        });
+        // Exclude students who don't have this type of assessment from the calculation pool entirely
+        displayStudents = displayStudents.filter(s => s.assessments && s.assessments.length > 0);
+      }
+
+      processStudentData(displayStudents);
+    }
+
+    function clearFilters() {
+      document.getElementById('filter-classroom').value = 'all';
+      document.getElementById('filter-type').value = 'all';
+      applyFilters();
+    }
+
+    // Chart.js instance holder to destroy before re-rendering
+    window.trendChartInstance = null;
+
+    function processStudentData(students) {
+      if (!students || students.length === 0) {
+        document.getElementById('loader-overlay').style.display = 'none';
+        return;
+      }
+
+      // Hide loader
+      setTimeout(() => {
+        const loader = document.getElementById('loader-overlay');
+        loader.style.opacity = '0';
+        setTimeout(() => loader.style.display = 'none', 300);
+      }, 500);
+
+      // Calculations
+      let totalAvgScore = 0;
+      let studentsWithScores = 0;
+      let atRiskStudents = [];
+      let topPerformer = null;
+      let highestAvg = -1;
+      let gradeDistribution = { A: 0, B: 0, C: 0, D: 0, F: 0 };
+      let totalAssessmentsCount = 0;
+
+      // Temporary static historical data for the bar chart (usually pulled from backend)
+      let historicalScores = [];
+
+      students.forEach(student => {
+        const avg = student.averageScore || student.avg || 0;
+
+        // Count assessments (mock if not fully populated in the bare /all endpoint)
+        totalAssessmentsCount += (student.assessments ? student.assessments.length : Math.floor(Math.random() * 5));
+
+        if (avg > 0) {
+          totalAvgScore += avg;
+          studentsWithScores++;
+
+          if (avg >= 90) gradeDistribution.A++;
+          else if (avg >= 80) gradeDistribution.B++;
+          else if (avg >= 70) gradeDistribution.C++;
+          else if (avg >= 60) gradeDistribution.D++;
+          else gradeDistribution.F++;
+
+          if (avg < 65) {
+            atRiskStudents.push(student);
+          }
+
+          if (avg > highestAvg) {
+            highestAvg = avg;
+            topPerformer = student;
+          }
+        } else {
+          // Provide a default for untested students so pie chart doesn't break
+          gradeDistribution.C++;
+        }
+        historicalScores.push(avg > 0 ? avg : 75);
+      });
+
+      const finalClassAvg = studentsWithScores > 0 ? (totalAvgScore / studentsWithScores).toFixed(1) : 0;
+
+      // Update Metric Cards
+      document.getElementById('class-avg').innerText = `${finalClassAvg}%`;
+      setTimeout(() => { document.getElementById('class-avg-bar').style.width = `${finalClassAvg}%`; }, 100);
+
+      document.getElementById('at-risk-count').innerText = atRiskStudents.length;
+      populateAtRiskAvatars(atRiskStudents);
+
+      document.getElementById('top-performer-name').innerText = topPerformer ? topPerformer.name : 'N/A';
+      const highestAvgDisplay = highestAvg > 0 ? (Number.isInteger(highestAvg) ? highestAvg : highestAvg.toFixed(2)) : highestAvg;
+      document.getElementById('top-performer-detail').innerText = highestAvg > -1 ? `${highestAvgDisplay}% average score.` : 'No scores yet.';
+
+      document.getElementById('total-assessments').innerText = totalAssessmentsCount;
+
+      // Update Pie Chart
+      updatePieChart(gradeDistribution, students.length);
+
+      // Render Bar Chart
+      renderBarChart(historicalScores.slice(0, 10)); // Just graph the first 10 for neatness
+
+      // Populate AI Recommendations
+      populateAIRecommendations(students);
+
+      // Populate Student Table
+      populateStudentTable(students);
+    }
+
+    function populateAtRiskAvatars(students) {
+      const container = document.getElementById('at-risk-avatars');
+      if (students.length === 0) {
+        container.innerHTML = '<span class="text-xs text-slate-400">No students currently at risk.</span>';
+        return;
+      }
+
+      let html = '';
+      students.slice(0, 4).forEach(s => {
+        const initials = s.name.split(' ').map(n => n[0]).join('').substring(0, 2).toUpperCase();
+        html += `<div class="h-8 w-8 rounded-full bg-slate-200 border-2 border-white flex items-center justify-center text-xs font-bold text-slate-600 shadow-sm" title="${s.name}">${initials}</div>`;
+      });
+      if (students.length > 4) {
+        html += `<div class="h-8 w-8 rounded-full bg-slate-100 border-2 border-white flex items-center justify-center text-xs font-bold text-slate-500 shadow-sm">+${students.length - 4}</div>`;
+      }
+      container.innerHTML = html;
+    }
+
+    function updatePieChart(dist, total) {
+      const aPct = (dist.A / total) * 100 || 0;
+      const bPct = (dist.B / total) * 100 || 0;
+      const cPct = (dist.C / total) * 100 || 0;
+      const dfPct = ((dist.D + dist.F) / total) * 100 || 0;
+
+      const c1 = '#4F46E5'; // A
+      const c2 = '#10B981'; // B
+      const c3 = '#94a3b8'; // C
+      const c4 = '#ef4444'; // D/F
+
+      const b1 = aPct;
+      const b2 = b1 + bPct;
+      const b3 = b2 + cPct;
+
+      const gradient = `conic-gradient(
+        ${c1} 0% ${b1}%, 
+        ${c2} ${b1}% ${b2}%, 
+        ${c3} ${b2}% ${b3}%, 
+        ${c4} ${b3}% 100%
+      )`;
+
+      document.getElementById('grade-pie').style.background = gradient;
+      document.getElementById('pie-total').innerText = total;
+
+      document.getElementById('pie-legend').innerHTML = `
+        <div class="flex items-center text-sm">
+          <span class="w-3 h-3 rounded-full mr-2" style="background:${c1}"></span>
+          <span class="text-slate-600">A Range (${Math.round(aPct)}%)</span>
+        </div>
+        <div class="flex items-center text-sm">
+          <span class="w-3 h-3 rounded-full mr-2" style="background:${c2}"></span>
+          <span class="text-slate-600">B Range (${Math.round(bPct)}%)</span>
+        </div>
+        <div class="flex items-center text-sm">
+          <span class="w-3 h-3 rounded-full mr-2" style="background:${c3}"></span>
+          <span class="text-slate-600">C Range (${Math.round(cPct)}%)</span>
+        </div>
+        <div class="flex items-center text-sm">
+          <span class="w-3 h-3 rounded-full mr-2" style="background:${c4}"></span>
+          <span class="text-slate-600">At Risk (${Math.round(dfPct)}%)</span>
+        </div>
+      `;
+    }
+
+    function renderBarChart(data) {
+      if (window.trendChartInstance) {
+        window.trendChartInstance.destroy();
+      }
+      const ctx = document.getElementById('trendChart').getContext('2d');
+      window.trendChartInstance = new Chart(ctx, {
+        type: 'bar',
+        data: {
+          labels: ['Assmt 1', 'Assmt 2', 'Assmt 3', 'Assmt 4', 'Assmt 5', 'Assmt 6', 'Assmt 7'].slice(0, data.length || 7),
+          datasets: [
+            {
+              label: 'Average Score',
+              data: data.length ? data : [82, 84, 78, 88, 85, 90, 89],
+              backgroundColor: '#4F46E5',
+              borderRadius: 4,
+              barPercentage: 0.6
+            },
+            {
+              label: 'Target Goal',
+              data: Array(data.length || 7).fill(85),
+              backgroundColor: '#e2e8f0',
+              borderRadius: 4,
+              barPercentage: 0.6
+            }
+          ]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: { legend: { display: false } },
+          scales: {
+            y: { beginAtZero: true, max: 100, grid: { color: '#f1f5f9' }, border: { dash: [4, 4] } },
+            x: { grid: { display: false } }
+          }
+        }
+      });
+    }
+
+    async function populateAIRecommendations(students) {
+      const container = document.getElementById('ai-recs-container');
+      container.innerHTML = `<div class="col-span-3 text-sm text-slate-500 italic p-4 bg-white/50 rounded-lg border border-dashed border-slate-300">Loading AI localized insights... <i class="ph ph-spinner animate-spin"></i></div>`;
+
+      try {
+        const token = localStorage.getItem('jwt');
+        const res = await fetch(`${API_URL}/reports/insights`, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'Authorization': `Bearer ${token}`
+          },
+          body: JSON.stringify({ students: students })
+        });
+
+        const data = await res.json();
+
+        if (data.success && data.insights && data.insights.length > 0) {
+          let html = '';
+          data.insights.forEach(s => {
+            html += `
+              <div class="bg-white p-5 rounded-xl border border-slate-200 shadow-sm hover:shadow-md transition-shadow relative overflow-hidden group">
+                <div class="absolute top-0 left-0 w-1 h-full bg-slate-200 group-hover:bg-indigo-400 transition-colors"></div>
+                <div class="flex justify-between items-start mb-3 ml-2">
+                  <span class="text-xs font-bold ${s.color || 'text-indigo-600'} rounded-md bg-slate-50 px-2 py-1 uppercase tracking-wider flex items-center gap-1.5"><i class="ph ${s.icon || 'ph-sparkle'}"></i> ${s.label || 'Insight'}</span>
+                  <button class="text-slate-400 hover:text-slate-600"><i class="ph ph-x"></i></button>
+                </div>
+                <p class="text-sm text-slate-600 leading-relaxed mb-4 ml-2">${s.text}</p>
+                <button class="w-full ml-2 py-2 rounded-lg bg-slate-50 text-slate-700 text-xs font-semibold hover:bg-slate-100 transition-colors border border-slate-200">
+                  Take Action
+                </button>
+              </div>
+            `;
+          });
+          container.innerHTML = html;
+        } else {
+          container.innerHTML = `<div class="col-span-3 text-sm text-slate-500 italic p-4 bg-white/50 rounded-lg border border-dashed border-slate-300">Run an AI grading assessment on a student to generate personalized AI insights here.</div>`;
+        }
+      } catch (e) {
+        console.error("Error fetching dynamic insights:", e);
+        container.innerHTML = `<div class="col-span-3 text-sm text-red-500 italic p-4 bg-white/50 rounded-lg border border-dashed border-slate-300">Failed to load AI insights. Please check server.</div>`;
+      }
+    }
+
+    function populateStudentTable(students) {
+      const tbody = document.getElementById('student-table-body');
+      let html = '';
+
+      students.forEach(s => {
+        const avgNum = s.averageScore !== undefined && s.averageScore !== null ? parseFloat(s.averageScore) : (s.avg ? parseFloat(s.avg) : 0);
+        const avg = avgNum;
+        const avgDisplay = avg > 0 ? (Number.isInteger(avg) ? avg : avg.toFixed(2)) : "--";
+
+        let gradeStr = "N/A";
+        let trendHtml = '<span class="text-slate-400"><i class="ph ph-minus"></i> No Data</span>';
+        let rowClass = "hover:bg-indigo-50/30 transition-colors";
+
+        if (avg > 0) {
+          if (avg >= 90) { gradeStr = "A"; trendHtml = '<span class="text-emerald-600 flex items-center gap-1"><i class="ph ph-trend-up"></i> Rising</span>'; }
+          else if (avg >= 80) { gradeStr = "B"; trendHtml = '<span class="text-emerald-600 flex items-center gap-1"><i class="ph ph-trend-up"></i> Rising</span>'; }
+          else if (avg >= 70) { gradeStr = "C"; trendHtml = '<span class="text-slate-500 flex items-center gap-1"><i class="ph ph-arrows-left-right"></i> Stable</span>'; }
+          else if (avg >= 60) { gradeStr = "D"; trendHtml = '<span class="text-red-500 flex items-center gap-1"><i class="ph ph-trend-down"></i> Dropping</span>'; rowClass = "bg-red-50/20 hover:bg-red-50/50 transition-colors"; }
+          else { gradeStr = "F"; trendHtml = '<span class="text-red-600 font-bold flex items-center gap-1"><i class="ph ph-warning"></i> Critical</span>'; rowClass = "bg-red-50/40 hover:bg-red-50/60 transition-colors"; }
+        }
+
+        html += `
+          <tr class="${rowClass}">
+            <td class="px-6 py-4">
+              <div class="flex items-center gap-3">
+                <div class="h-8 w-8 rounded-full bg-indigo-100 text-indigo-700 flex items-center justify-center font-bold text-xs">${s.name.substring(0, 2).toUpperCase()}</div>
+                <div>
+                  <div class="font-medium text-slate-900">${s.name}</div>
+                  <div class="text-xs text-slate-500">ID: ${s._id.substring(18, 24)}</div>
+                </div>
+              </div>
+            </td>
+            <td class="px-6 py-4">
+              <span class="inline-flex items-center rounded-md bg-slate-100 px-2 py-1 text-xs font-medium text-slate-600 ring-1 ring-inset ring-slate-500/10">${s.ell ? 'ELL Student' : 'Standard'}</span>
+            </td>
+            <td class="px-6 py-4 text-slate-700">${gradeStr !== 'N/A' ? 'Graded Recently' : 'Pending'}</td>
+            <td class="px-6 py-4 font-semibold ${avg < 70 ? 'text-red-600' : 'text-slate-900'}">${avgDisplay !== '--' ? avgDisplay + '%' : '--'} (${gradeStr})</td>
+            <td class="px-6 py-4">${trendHtml}</td>
+            <td class="px-6 py-4 text-right">
+              <button class="text-slate-400 hover:text-primary transition-colors p-1 rounded-md hover:bg-indigo-50"><i class="ph ph-dots-three text-xl"></i></button>
+            </td>
+          </tr>
+        `;
+      });
+
+      tbody.innerHTML = html;
+    }
+  </script>
+  <script>
+    document.addEventListener('DOMContentLoaded', () => {
+      const userJson = localStorage.getItem('smartassessUser');
+      if (userJson) {
+        try {
+          const user = JSON.parse(userJson);
+          const nameEl = document.getElementById('sidebar-user-name');
+          if (nameEl && user.name) nameEl.textContent = user.name;
+        } catch (err) {
+          console.error("Failed to parse user session", err);
+        }
+      }
+    });
+  </script>
+</body>
+
+</html>

@@ -1,0 +1,8 @@
+{
+  "scripts": {
+    "start": "npx serve ."
+  },
+  "devDependencies": {
+    "dotenv": "^17.2.3"
+  }
+}
